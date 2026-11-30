@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Sanger Automator checks Sanger sequencing traces, builds consensus sequences, aligns sequences and draws trees. It runs in your browser and nothing is uploaded.">
+<title>Sanger Automator: traces in, sequences out</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+:root{--bg:#e8f1ef;--paper:#fbfefd;--ink:#0f2330;--muted:#476068;--line:#c4d8d4;--accent:#0b5d75;--accent-ink:#fff;--green:#7fa83f;--deep:#0a4a63;--A:#1c8c3d;--C:#1f5fbf;--G:#1a1a1a;--T:#cf2f2a;--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0a1c24;--paper:#11262f;--ink:#e6eff2;--muted:#9bb2b8;--line:#274650;--accent:#52c1d3;--accent-ink:#04242b;--deep:#52c1d3;--A:#52d17a;--C:#6aa2ff;--G:#d8e2e6;--T:#ff7a72}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.0625rem/1.6 var(--sans)}
+a{color:var(--accent)}a:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.wrap{width:min(68rem,100% - 2rem);margin-inline:auto}
+header.top{padding:1rem 0;display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:.7rem;font:700 1.15rem var(--serif);color:var(--ink);text-decoration:none}.brand img{width:52px;height:auto;display:block}
+body::before{content:'';display:block;height:5px;background:linear-gradient(90deg,var(--deep),#3f8aa0 55%,var(--green))}
+.mark{display:block;width:clamp(150px,24vw,260px);height:auto;justify-self:center}
+.herogrid{display:grid;grid-template-columns:1fr auto;gap:2rem 3rem;align-items:center}@media (max-width:760px){.herogrid{grid-template-columns:1fr}.mark{justify-self:start;order:-1;width:140px}}
+@media (prefers-color-scheme:dark){.brand img,.mark{background:#eaf4f1;border-radius:18px;padding:8px}.brand img{border-radius:10px;padding:3px 4px}}
+.top nav{display:flex;gap:1.25rem;font-size:.95rem}.top nav a{color:var(--muted);text-decoration:none}.top nav a:hover{color:var(--ink);text-decoration:underline}
+.hero{padding:clamp(2rem,6vw,4.5rem) 0 1rem}
+h1{font:700 clamp(2.4rem,7vw,4.6rem)/1.02 var(--serif);letter-spacing:-.02em;margin:0 0 1.25rem;max-width:16ch}
+.lede{font-size:clamp(1.1rem,2.4vw,1.3rem);color:var(--muted);max-width:40rem;margin:0 0 1.75rem}
+.cta{display:flex;gap:.75rem;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;min-height:3rem;padding:.6rem 1.35rem;border-radius:8px;font-weight:600;text-decoration:none;border:1.5px solid var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}.btn:hover{filter:brightness(1.08)}
+.trace{margin:2.5rem 0 0;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:1rem 1rem .5rem;overflow:hidden}
+.trace svg{display:block;width:100%;height:auto}
+.trace .cap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem;font-size:.85rem;color:var(--muted);padding:.5rem .25rem}
+.key{display:flex;gap:1rem}.key b{font-family:var(--mono)}
+.line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 2.2s ease-out forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.line{animation:none;stroke-dashoffset:0}}
+section{padding:clamp(2.5rem,6vw,4.5rem) 0;border-top:1px solid var(--line)}
+h2::after{content:'';display:block;width:2.5rem;height:3px;margin-top:.55rem;background:var(--green);border-radius:2px}
+h2{font:700 clamp(1.6rem,4vw,2.3rem)/1.15 var(--serif);margin:0 0 .5rem;letter-spacing:-.01em}
+.sub{color:var(--muted);max-width:38rem;margin:0 0 2rem}
+.tools{display:grid;gap:0;border-top:1px solid var(--line)}
+.tool{display:grid;grid-template-columns:minmax(9rem,13rem) 1fr;gap:.5rem 2rem;padding:1.25rem 0;border-bottom:1px solid var(--line)}
+.tool h3{margin:0;font:700 1.2rem var(--serif)}.tool p{margin:0 0 .35rem}.tool .how{color:var(--muted);font-size:.95rem}
+@media (max-width:640px){.tool{grid-template-columns:1fr}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:2rem 3rem}@media (max-width:760px){.two{grid-template-columns:1fr}}
+.two h3{font:700 1.15rem var(--serif);margin:0 0 .5rem}
+ul.plain{padding-left:1.1rem;margin:.25rem 0}ul.plain li{margin:.35rem 0}
+.sends{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:1.25rem 1.5rem}
+.sends dt{font-weight:700;margin-top:.9rem}.sends dt:first-child{margin-top:0}.sends dd{margin:.15rem 0 0;color:var(--muted)}
+.limits{background:var(--paper);border-left:4px solid var(--T);padding:1.1rem 1.4rem;border-radius:0 10px 10px 0}
+ol.steps{padding-left:1.2rem}ol.steps li{margin:.6rem 0}
+code{font:.9em var(--mono);background:var(--paper);border:1px solid var(--line);padding:.1rem .35rem;border-radius:5px}
+footer{border-top:1px solid var(--line);padding:2rem 0 3rem;color:var(--muted);font-size:.95rem}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem}
+.film{margin:0;background:#000;border-radius:14px;overflow:hidden;border:1px solid var(--line)}.film video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#0b1a20}
+.steps-text{margin-top:1rem}.steps-text summary{cursor:pointer;font-weight:600;color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#top"><img src="logo.png" alt="" width="52" height="40"><span>Sanger Automator</span></a>
+    <nav aria-label="Page"><a href="#video">Video</a><a href="#tools">Tools</a><a href="#privacy">Privacy</a><a href="#limits">Limits</a><a href="#run">Run it</a><a id="srcTop" href="#run" hidden>Source</a></nav>
+  </header>
+
+  <main id="top">
+    <div class="hero">
+      <div class="herogrid"><div>
+      <h1>Traces in. Sequences out. Nothing uploaded.</h1>
+      <p class="lede">Check Sanger sequencing traces, merge forward and reverse reads, build a consensus, align many sequences and draw a tree. It is one web page that works on your own computer. No account, no server, no waiting list.</p>
+      <div class="cta"><a class="btn primary" href="app.html">Open the tool</a><a class="btn" href="#tools">What it does</a></div>
+      </div><img class="mark" src="logo.png" alt="Sanger Automator logo: the letter M inside a DNA double helix over a petri dish" width="351" height="268"></div>
+
+      <figure class="trace" aria-label="A drawn example of a Sanger chromatogram">
+        <svg id="trace" viewBox="0 0 1000 230" role="img" aria-label="Four coloured peak traces for A, C, G and T, with the called bases written underneath"></svg>
+        <figcaption class="cap"><span>An example read, drawn by this page. Each coloured line is one base.</span><span class="key" aria-hidden="true"><b style="color:var(--A)">A</b><b style="color:var(--C)">C</b><b style="color:var(--G)">G</b><b style="color:var(--T)">T</b></span></figcaption>
+      </figure>
+    </div>
+
+    <section id="video" aria-labelledby="vidH">
+      <h2 id="vidH">See the whole workflow</h2>
+      <p class="sub">A 72-second recording of the real tool, using example files. It goes from two samples to a consensus to a tree.</p>
+      <figure class="film">
+        <video controls preload="metadata" poster="poster.jpg" playsinline aria-describedby="vidSteps">
+          <source src="workflow.mp4" type="video/mp4"><source src="workflow.webm" type="video/webm">
+          Your browser cannot play this video. The steps are written out below.
+        </video>
+      </figure>
+      <details class="steps-text" id="vidSteps"><summary>Read the steps instead</summary>
+        <ol class="steps">
+          <li>Open the page. Nothing is installed and nothing is uploaded.</li>
+          <li>Add forward and reverse AB1 files. They are paired by file name and you check the pairs.</li>
+          <li>Press Analyse. Each sample is trimmed, merged and graded.</li>
+          <li>Open a sample to read its chromatogram and the itemised steps.</li>
+          <li>Send the results to the Sequences tab and build a consensus from the two samples.</li>
+          <li>Bring more sequences from FASTA files, pasted text or NCBI accession numbers. You confirm before anything is sent.</li>
+          <li>Choose the sequences, then align them and draw a tree with bootstrap support.</li>
+          <li>Download the alignment, tree, image and report. Close the tab and everything is gone.</li>
+        </ol>
+      </details>
+    </section>
+
+    <section id="tools" aria-labelledby="toolsH">
+      <h2 id="toolsH">Four tools in one page</h2>
+      <p class="sub">Each one lists the steps it took, with the numbers, so you can see what was done to your data.</p>
+      <div class="tools">
+        <div class="tool"><h3>Traces</h3><div><p>Drop your AB1 files. Forward and reverse reads are paired by name, trimmed on quality, merged, and given a pass or review grade, with a chromatogram you can read.</p><p class="how">Handles odd files: no quality scores, reads that are already reverse-complemented, damaged headers.</p></div></div>
+        <div class="tool"><h3>Sequences</h3><div><p>Collect the sequences you want to work with from FASTA files, pasted text, NCBI accession numbers or your trace results. Trim primers or keep just a region.</p><p class="how">Protein, very short and very ambiguous sequences are flagged before they cause trouble.</p></div></div>
+        <div class="tool"><h3>Consensus</h3><div><p>Make one sequence from many, without chromatograms. Choose how much agreement a base needs, and whether disagreements become ambiguity codes (R, Y, …) or N.</p><p class="how">Sequences that run the wrong way round are turned over for you.</p></div></div>
+        <div class="tool"><h3>Align and tree</h3><div><p>Align several sequences, then draw a Neighbor-Joining or UPGMA tree with bootstrap support. Download the alignment, Newick file, tree image and distance table.</p><p class="how">K2P, JC69 or p-distance. Midpoint or outgroup root. The random seed is shown, so numbers repeat.</p></div></div>
+      </div>
+    </section>
+
+    <section id="privacy" aria-labelledby="privH">
+      <div class="two">
+        <div><h2 id="privH">What leaves your computer</h2><p class="sub" style="margin-bottom:0">The page is set up so it can only contact NCBI's public data server, and it only does that when you ask it to fetch accession numbers.</p></div>
+        <dl class="sends">
+          <dt>Stays on your computer</dt><dd>Your AB1 and FASTA files, your sequences, every result.</dd>
+          <dt>Sent to NCBI, only if you press Fetch</dt><dd>The accession numbers you typed, after you confirm. NCBI can see your network address.</dd>
+          <dt>Saved anywhere</dt><dd>Nothing. Closing the tab clears it, and results clear after 24 hours if you leave it open.</dd>
+        </dl>
+      </div>
+    </section>
+
+    <section id="limits" aria-labelledby="limH">
+      <h2 id="limH">Limits</h2>
+      <div class="limits">
+        <p style="margin-top:0">This is a quick tool. It does not replace specialist programs.</p>
+        <ul class="plain">
+          <li>Alignment uses a fast centre-star method. For very divergent sequences, use MAFFT or similar.</li>
+          <li>Trees come from distances. For a figure you will publish, export the alignment and rerun it in IQ-TREE or similar.</li>
+          <li>The trace merge is a simple method tested on synthetic files. Compare against a result you trust before relying on it.</li>
+          <li>It cannot run BLAST. It opens NCBI BLAST with your sequence filled in, and that sends the sequence to NCBI.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="run" aria-labelledby="runH">
+      <h2 id="runH">Run it or host it</h2>
+      <p class="sub">The whole tool is one file, <code>app.html</code>. There is nothing to install.</p>
+      <div class="two">
+        <div><h3>On your computer</h3><ol class="steps"><li>Download <code>app.html</code> from the repository.</li><li>Double-click it. It opens in your browser.</li><li>Drop in your files.</li></ol></div>
+        <div><h3>For your group, on GitHub Pages</h3><ol class="steps"><li>Put <code>index.html</code> and <code>app.html</code> in the repository.</li><li>In Settings, then Pages, publish from the main branch.</li><li>Share the address. Nobody has to sign up.</li></ol></div>
+      </div>
+    </section>
+  </main>
+</div>
+<footer><div class="wrap"><span>Free and open source under the MIT licence. Copyright 2026 Emmanuel Fajoyegbe, Osun State University.</span><span><a id="srcBot" href="#top" hidden>Source on GitHub</a></span></div></footer>
+<script>
+(()=>{
+const svg=document.getElementById('trace'),NS='http://www.w3.org/2000/svg',seq='GATTACAGGCTAGCTTACGGATCCAGTA',W=1000,H=230,base=170,step=W/(seq.length+1);
+const col={A:'var(--A)',C:'var(--C)',G:'var(--G)',T:'var(--T)'};let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const heights=[...seq].map(()=>0.72+rnd()*0.28);
+for(const b of 'ACGT'){
+  let d='';for(let x=0;x<=W;x+=4){let y=0;[...seq].forEach((c,i)=>{const cx=(i+1)*step,h=c===b?heights[i]*120:(rnd()*0+ (c!==b&&(i%5===2)?10:3));y+=h*Math.exp(-Math.pow((x-cx)/(step*0.22),2))});d+=(x?'L':'M')+x+' '+(base-y).toFixed(1)}
+  const p=document.createElementNS(NS,'path');p.setAttribute('d',d);p.setAttribute('class','line');p.style.stroke=col[b];p.style.setProperty('--len',3000);p.style.animationDelay=('ACGT'.indexOf(b)*0.15)+'s';svg.appendChild(p);
+}
+[...seq].forEach((c,i)=>{const t=document.createElementNS(NS,'text');t.setAttribute('x',(i+1)*step);t.setAttribute('y',base+34);t.setAttribute('text-anchor','middle');t.setAttribute('font-family','ui-monospace,Menlo,Consolas,monospace');t.setAttribute('font-size','20');t.setAttribute('font-weight','700');t.style.fill=col[c];t.textContent=c;svg.appendChild(t);
+  if((i+1)%10===0){const n=document.createElementNS(NS,'text');n.setAttribute('x',(i+1)*step);n.setAttribute('y',base+58);n.setAttribute('text-anchor','middle');n.setAttribute('font-size','12');n.style.fill='var(--muted)';n.textContent=i+1;svg.appendChild(n)}});
+const m=location.hostname.match(/^([^.]+)\.github\.io$/);
+if(m){const repo=location.pathname.split('/').filter(Boolean)[0]||'',url='https://github.com/'+m[1]+(repo?'/'+repo:'');['srcTop','srcBot'].forEach(id=>{const a=document.getElementById(id);a.href=url;a.hidden=false})}
+})();
+</script>
+</body>
+</html>

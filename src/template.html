@@ -1,0 +1,263 @@
+<!doctype html>
+<!--
+Sanger Automator (standalone). MIT License. Copyright (c) 2026 Emmanuel Fajoyegbe, Osun State University.
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://eutils.ncbi.nlm.nih.gov; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Check Sanger traces, build consensus sequences, align sequences and draw phylogenetic trees in your browser. Your files are not uploaded.">
+<title>Sanger Automator: traces, consensus and trees in your browser</title>
+<link rel="icon" type="image/png" href="data:image/png;base64,/*FAVICON*/">
+<style>
+/*CSS*/
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#" aria-label="Sanger Automator, home">
+    <img class="brand-logo" alt="" width="56" height="43" src="data:image/png;base64,/*LOGO*/">
+    <span>Sanger Automator</span>
+  </a>
+  <p class="top-note" id="topNote"><strong>Your files stay in this tab.</strong> The only thing that can leave is an accession number you ask NCBI to fetch.</p>
+  <button class="link" id="privacyBtn" type="button">How this works</button>
+</header>
+<nav class="tabs" role="tablist" aria-label="Tools">
+  <button class="tab" role="tab" id="tab-traces" aria-controls="tabTraces" aria-selected="true" data-tab="traces" type="button">Traces</button>
+  <button class="tab" role="tab" id="tab-seqs" aria-controls="tabSeqs" aria-selected="false" tabindex="-1" data-tab="seqs" type="button">Sequences <span class="count" id="seqCount"></span></button>
+  <button class="tab" role="tab" id="tab-cons" aria-controls="tabCons" aria-selected="false" tabindex="-1" data-tab="cons" type="button">Consensus</button>
+  <button class="tab" role="tab" id="tab-aln" aria-controls="tabAln" aria-selected="false" tabindex="-1" data-tab="aln" type="button">Align and tree</button>
+</nav>
+
+<main class="wrap" id="main">
+  <noscript><p class="notice bad">This page needs JavaScript to read your files.</p></noscript>
+
+  <div id="tabTraces" role="tabpanel" aria-labelledby="tab-traces">
+  <section id="viewStart" class="hero" aria-labelledby="h1">
+    <div class="hero-copy">
+      <h1 id="h1">Check Sanger traces. Your files stay on your computer.</h1>
+      <p>Drop your forward and reverse AB1 files. You get a trimmed, merged sequence, a quality summary and a chromatogram viewer. Then use the other tabs to build a consensus from many sequences, or to align them and draw a tree. One file, no server, no sign-up.</p>
+    </div>
+    <div class="drop" id="drop">
+      <svg class="trace-bg" id="traceBg" viewBox="0 0 1200 240" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <p class="drop-title">Drop AB1 or FASTA files here</p>
+      <p class="muted">Forward and reverse reads are paired by file name. You can check the pairs before anything is analysed.</p>
+      <button class="btn primary" type="button" id="pick">Choose files</button>
+      <input type="file" id="fileInput" multiple accept=".ab1,.abi,.fa,.fasta,.fna,.fas,.txt" class="sr-only" tabindex="-1" aria-label="Choose AB1 or FASTA files">
+    </div>
+    <dl class="facts">
+      <div><dt>Your files are not uploaded</dt><dd>Reading, trimming, merging, aligning and drawing all happen on your device. The page can contact one site only, NCBI's data server, and only when you press Fetch for accession numbers.</dd></div>
+      <div><dt>Gone when you close the tab</dt><dd>Results are kept in memory only, cleared after 24 hours at the latest. Download what you need.</dd></div>
+      <div><dt>A quick check, not a full analysis</dt><dd>It uses a simpler method than the desktop and server versions. Confirm important results there.</dd></div>
+    </dl>
+  </section>
+
+  <section id="viewStage" hidden aria-labelledby="stageH">
+    <div class="bar">
+      <div><h2 id="stageH">Check your samples</h2><p class="muted" id="stageSub"></p></div>
+      <div class="bar-actions">
+        <button class="btn" type="button" id="stageMore">Add more files</button>
+        <button class="btn" type="button" id="stageCancel">Clear</button>
+        <button class="btn primary" type="button" id="stageGo">Analyse samples</button>
+      </div>
+    </div>
+    <div id="stageNotice"></div>
+    <div class="pairs" id="pairs"></div>
+    <details class="adv">
+      <summary>Settings</summary>
+      <div class="fields">
+        <label class="field"><span>Trim from the start of each read (bases)</span><input type="number" id="setTrimStart" min="0" max="200" value="25"></label>
+        <label class="field"><span>Trim from the end of each read (bases)</span><input type="number" id="setTrimEnd" min="0" max="200" value="25"></label>
+        <label class="field"><span>Minimum forward/reverse agreement to merge (%)</span><input type="number" id="setIdent" min="50" max="100" value="70"></label>
+        <label class="field"><span>Minimum overlap to merge (bases)</span><input type="number" id="setOverlap" min="10" max="500" value="20"></label>
+        <label class="checkline"><input type="checkbox" id="setIupac"><span>Where the reads disagree and are equally good, write an ambiguity code (R, Y, …) instead of N</span></label>
+      </div>
+      <p class="muted small">Low-quality ends are always trimmed as well. A merge below 95% agreement is marked unverified.</p>
+    </details>
+  </section>
+
+  <section id="viewResults" hidden aria-labelledby="resH">
+    <div class="bar">
+      <div><h2 id="resH">Your results</h2><p class="muted" id="resSub" aria-live="polite"></p></div>
+      <div class="bar-actions">
+        <button class="btn primary" type="button" id="addFiles">Add files</button>
+        <button class="btn" type="button" id="toSeqs">Use in Sequences</button>
+        <button class="btn" type="button" data-export="zip">Download all (.zip)</button>
+        <button class="btn" type="button" data-export="csv">CSV</button>
+        <button class="btn" type="button" data-export="fasta">FASTA</button>
+        <button class="btn" type="button" data-export="report">Report</button>
+        <button class="btn" type="button" data-export="json">JSON</button>
+        <button class="btn danger" type="button" id="wipe">Clear everything now</button>
+      </div>
+    </div>
+    <p class="notice">Quick check. This page trims and merges with a simpler method than the desktop and server versions, and it does not resolve overlapping peaks. Confirm results you will rely on with the validated engine.</p>
+    <div class="layout" id="layout">
+      <div>
+        <div class="table-wrap">
+          <table class="main-table">
+            <thead><tr><th scope="col">Sample</th><th scope="col">Quality</th><th scope="col">Sequence</th><th scope="col">F/R agreement</th><th scope="col">Cleared in</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p class="muted small" id="rowsHint">Select a sample to see its sequence and chromatogram.</p>
+      </div>
+      <div id="detail" hidden></div>
+    </div>
+  </section>
+  </div>
+
+  <!-- ===== Sequences ===== -->
+  <section id="tabSeqs" role="tabpanel" aria-labelledby="tab-seqs" hidden>
+    <div class="bar">
+      <div><h2>Sequences</h2><p class="muted">Collect the sequences you want to merge, compare or place on a tree. They stay in this tab and are cleared after 24 hours.</p></div>
+      <div class="bar-actions"><button class="btn" type="button" data-tab-go="cons">Build a consensus</button><button class="btn primary" type="button" data-tab-go="aln">Align and build a tree</button></div>
+    </div>
+    <div class="sources">
+      <div class="source" id="seqDrop">
+        <h3>From files</h3>
+        <p class="muted small">FASTA files with one or many sequences. An alignment is kept as it is. You can also drop files here.</p>
+        <button class="btn" type="button" id="seqPick">Choose FASTA files</button>
+        <input type="file" id="seqFile" multiple accept=".fa,.fasta,.fna,.fas,.fsa,.aln,.txt" class="sr-only" tabindex="-1" aria-label="Choose FASTA files">
+      </div>
+      <div class="source">
+        <h3><label for="seqPaste">Paste</label></h3>
+        <textarea id="seqPaste" rows="4" spellcheck="false" placeholder="&gt;sample1&#10;ACGTACGT…&#10;&gt;sample2&#10;ACGTTCGT…"></textarea>
+        <button class="btn" type="button" id="seqPasteAdd">Add pasted sequences</button>
+      </div>
+      <div class="source">
+        <h3><label for="accIn">From NCBI accession numbers</label></h3>
+        <textarea id="accIn" rows="3" spellcheck="false" placeholder="MN908947.3, KY123456, NC_045512.2"></textarea>
+        <details class="adv"><summary>Only a region (optional)</summary>
+          <div class="fields"><label class="field"><span>First base</span><input type="number" id="accFrom" min="1"></label><label class="field"><span>Last base</span><input type="number" id="accTo" min="1"></label></div>
+        </details>
+        <div class="row-actions"><button class="btn primary" type="button" id="accGo">Fetch from NCBI</button><button class="btn" type="button" id="accStop" hidden>Stop</button></div>
+        <p class="muted small" id="accMsg" aria-live="polite">Only the accession numbers are sent to NCBI. You are asked to confirm each time.</p>
+      </div>
+      <div class="source">
+        <h3>From your traces</h3>
+        <p class="muted small" id="traceHint">Analyse AB1 files in the Traces tab first.</p>
+        <button class="btn" type="button" id="seqFromTraces">Add trace sequences</button>
+      </div>
+    </div>
+    <div class="panel stack" id="poolPanel">
+      <div class="panel-head"><h3>Your sequences</h3><span class="muted small" id="poolSub"></span></div>
+      <div id="poolEmpty" class="muted">Nothing here yet. Add sequences above.</div>
+      <div class="table-wrap" id="poolWrap" hidden>
+        <table class="pool-table">
+          <thead><tr><th scope="col"><input type="checkbox" id="poolAllBox" aria-label="Use all sequences"></th><th scope="col">Name</th><th scope="col">Length</th><th scope="col">GC</th><th scope="col">N or ambiguous</th><th scope="col">Source</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
+          <tbody id="poolRows"></tbody>
+        </table>
+      </div>
+      <div class="row-actions">
+        <button class="btn small" type="button" id="poolRc">Reverse-complement selected</button>
+        <button class="btn small" type="button" id="poolDl">Download selected (FASTA)</button>
+        <button class="btn small" type="button" id="poolRm">Remove selected</button>
+        <button class="btn small danger" type="button" id="poolClear">Clear all now</button>
+      </div>
+      <details class="adv"><summary>Keep only a region of the selected sequences</summary>
+        <div class="fields">
+          <label class="field"><span>First base</span><input type="number" id="regFrom" min="1"></label>
+          <label class="field"><span>Last base</span><input type="number" id="regTo" min="1"></label>
+        </div>
+        <p class="muted small">Useful for long sequences such as genomes, which are too long to align here (over 6,000 bases). Positions count from 1 in each sequence as it is now. You can undo this with Undo primer trimming below.</p>
+        <div class="row-actions"><button class="btn" type="button" id="regGo">Keep this region</button></div>
+      </details>
+      <details class="adv"><summary>Trim primers from the selected sequences</summary>
+        <div class="fields">
+          <label class="field"><span>Forward primer (5' to 3')</span><input id="primF" class="mono" spellcheck="false" autocomplete="off" placeholder="AGAGTTTGATCMTGGCTCAG"></label>
+          <label class="field"><span>Reverse primer (5' to 3', as ordered)</span><input id="primR" class="mono" spellcheck="false" autocomplete="off" placeholder="GGTTACCTTGTTACGACTT"></label>
+          <label class="field"><span>Mismatches allowed</span><input type="number" id="primMm" min="0" max="5" value="2"></label>
+        </div>
+        <p class="muted small">Looks for the forward primer near the start and the reverse primer, reverse-complemented, near the end. Sequences that are the wrong way round are turned over. Ambiguity codes in the primer are understood. You can undo this.</p>
+        <div class="row-actions"><button class="btn" type="button" id="primGo">Trim primers</button><button class="btn" type="button" id="primUndo">Undo primer trimming</button></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ===== Consensus ===== -->
+  <section id="tabCons" role="tabpanel" aria-labelledby="tab-cons" hidden>
+    <div class="bar">
+      <div><h2>Consensus</h2><p class="muted">Merge the selected sequences into one. They are aligned first, then the most common base is taken at each position.</p></div>
+      <div class="bar-actions"><button class="btn" type="button" data-tab-go="seqs">Choose sequences</button><button class="btn primary" type="button" id="consGo">Build consensus</button></div>
+    </div>
+    <div class="panel stack">
+      <p class="notice" id="consUse"></p>
+      <div class="fields">
+        <label class="field"><span>Call a base when this share of sequences agree</span><select id="consThr"><option value="0.5">More than half</option><option value="0.7">70%</option><option value="0.9">90%</option><option value="1">All of them</option></select></label>
+        <label class="field"><span>Minimum sequences covering a position</span><input type="number" id="consDepth" min="1" max="50" value="1"></label>
+      </div>
+      <label class="checkline"><input type="checkbox" id="consIupac" checked><span>Where sequences disagree, write an ambiguity code (R, Y, …) instead of N</span></label>
+      <label class="checkline"><input type="checkbox" id="consOrient" checked><span>Turn over sequences that look reverse-complemented</span></label>
+    </div>
+    <div id="consBusy" class="muted" aria-live="polite"></div>
+    <div id="consOut"></div>
+  </section>
+
+  <!-- ===== Align and tree ===== -->
+  <section id="tabAln" role="tabpanel" aria-labelledby="tab-aln" hidden>
+    <div class="bar">
+      <div><h2>Align and tree</h2><p class="muted">Align the selected sequences and, if you like, draw a phylogenetic tree from the alignment.</p></div>
+      <div class="bar-actions"><button class="btn" type="button" data-tab-go="seqs">Choose sequences</button><button class="btn primary" type="button" id="alnGo">Align</button><button class="btn" type="button" id="alnStop" hidden>Stop</button></div>
+    </div>
+    <div class="panel stack">
+      <p class="notice" id="alnUse"></p>
+      <label class="checkline"><input type="checkbox" id="alnTree" checked><span>Draw a tree from the alignment</span></label>
+      <div class="fields">
+        <label class="field"><span>Distance model</span><select id="alnModel"><option value="k2p">Kimura 2-parameter (K2P)</option><option value="jc">Jukes-Cantor (JC69)</option><option value="p">Simple difference (p-distance)</option></select></label>
+        <label class="field"><span>Tree method</span><select id="alnMethod"><option value="nj">Neighbor-Joining</option><option value="upgma">UPGMA (assumes a steady rate)</option></select></label>
+        <label class="field"><span>Root</span><select id="alnRoot"><option value="midpoint">Midpoint of the longest path</option></select></label>
+        <label class="field"><span>Bootstrap replicates</span><select id="alnBoot"><option value="0">None</option><option value="100" selected>100</option><option value="200">200</option><option value="500">500</option></select></label>
+        <label class="field"><span>Label tips with</span><select id="alnLabel"><option value="name">Name</option><option value="species">Name and species (NCBI records)</option></select></label>
+      </div>
+      <details class="adv"><summary>Alignment settings</summary>
+        <div class="fields">
+          <label class="field"><span>Cut ragged ends where fewer than this % of sequences have a base</span><input type="number" id="alnCut" min="0" max="100" value="50"></label>
+          <label class="field"><span>Leave out of the tree columns where more than this % are gaps</span><input type="number" id="alnGap" min="0" max="100" value="50"></label>
+        </div>
+        <label class="checkline"><input type="checkbox" id="alnOrient" checked><span>Turn over sequences that look reverse-complemented</span></label>
+      </details>
+    </div>
+    <div id="alnBusy" class="muted" aria-live="polite"></div>
+    <div id="alnOut"></div>
+  </section>
+</main>
+
+<dialog id="privacyDialog" aria-labelledby="privH">
+  <h2 id="privH">How this works</h2>
+  <ul>
+    <li><strong>Your files are not uploaded.</strong> This single file reads your AB1 and FASTA files in your browser. A browser rule built into the page lets it contact one address only, NCBI's data server (eutils.ncbi.nlm.nih.gov). Nothing else can be sent anywhere.</li>
+    <li><strong>The one thing that is sent.</strong> If you press Fetch for accession numbers, those numbers (and the region, if you set one) go to NCBI, and NCBI can see your network address. You are asked to confirm first. Your own sequences and files are never sent.</li>
+    <li><strong>Nothing is saved.</strong> Results and sequences live in this tab's memory. Closing or reloading the tab clears them, and each is cleared 24 hours after you add it if the tab stays open. Download what you need.</li>
+    <li><strong>The methods are basic.</strong> Traces are trimmed on quality, the reverse read is reverse-complemented and aligned to the forward read, and the better base is kept. Several sequences are aligned with a centre-star method, and trees use Neighbor-Joining or UPGMA on K2P, JC69 or p-distances. These are quick methods, not the validated desktop engine and not a replacement for MAFFT, IQ-TREE or similar. Check anything you will publish.</li>
+    <li><strong>Identifying the organism.</strong> This page cannot run BLAST. The link in a result opens NCBI BLAST with your sequence filled in. Clicking it sends that sequence to NCBI.</li>
+  </ul>
+  <p class="muted small">Free and open source under the MIT licence. Copyright 2026 Emmanuel Fajoyegbe, Osun State University.</p>
+  <form method="dialog"><button class="btn primary">Close</button></form>
+</dialog>
+<dialog id="netDialog" aria-labelledby="netH">
+  <h2 id="netH">Send to NCBI?</h2>
+  <p>These accession numbers will be sent to NCBI's data server so it can return the sequences. NCBI can see your network address. Nothing else is sent.</p>
+  <p class="mono small" id="netList"></p>
+  <form method="dialog" class="row-actions"><button class="btn primary" value="send">Send</button><button class="btn" value="cancel">Cancel</button></form>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+/*PAIRING*/
+</script>
+<script>
+/*CORE*/
+</script>
+<script>
+/*SEQTOOLS*/
+</script>
+<script>
+/*UI*/
+</script>
+<script>
+/*TOOLS*/
+</script>
+</body>
+</html>
